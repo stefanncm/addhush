@@ -13,7 +13,7 @@ Tested on iOS **15.6, 16.2, 16.5.1 and 17.3.1**.
 Dopamine 3 also runs on newer iOS on some devices (up to 18.7.1, and 26.0 – 26.0.1 on
 A12/A13). AdHush has **not been tested** there, so those versions are not supported for now.
 It may work, but you install it at your own risk. Reports are welcome in the
-[issues](https://github.com/stefanncm/addhush/issues).
+[issues](https://github.com/stefanncm/adhush/issues).
 
 ## What it does
 
@@ -53,10 +53,10 @@ are skipped by default so they still play normally.
 
 Requires: `ElleKit` (comes with Dopamine), `PreferenceLoader`, `AltList` (all on the default Dopamine repos).
 
-**Easiest:** add the Sileo source `https://stefanncm.github.io/addhush/` and install AdHush from it.
+**Easiest:** add the Sileo source `https://stefanncm.github.io/adhush/` and install AdHush from it.
 You get updates automatically.
 
-**By hand:** download from the [latest release](https://github.com/stefanncm/addhush/releases/tag/latest):
+**By hand:** download from the [latest release](https://github.com/stefanncm/adhush/releases/tag/latest):
 
 | Jailbreak | File |
 |---|---|
@@ -89,3 +89,7 @@ purpose: App Store apps always run as arm64, even on A12+, so it is not affected
   (cutscenes) are also silent while your music plays. Turn it off if you prefer.
 - Game sound effects and game music are not muted: they mix with your music. Use the
   game's own sound setting for those.
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE).

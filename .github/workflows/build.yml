@@ -1,6 +1,6 @@
 # Builds AdHush on macOS (Xcode = new arm64e ABI) for Dopamine rootless and roothide,
 # then publishes both debs as the "latest" release and as a Sileo source on the gh-pages branch:
-# https://stefanncm.github.io/addhush/  (GitHub Pages must serve the gh-pages branch)
+# https://stefanncm.github.io/adhush/  (GitHub Pages must serve the gh-pages branch)
 name: Build
 
 on:
@@ -73,7 +73,7 @@ jobs:
           tag_name: latest
           name: AdHush (latest build)
           body: |
-            Easiest: add the Sileo source https://stefanncm.github.io/addhush/ - Sileo picks the right build.
+            Easiest: add the Sileo source https://stefanncm.github.io/adhush/ - Sileo picks the right build.
             Or install the deb by hand with Sileo or Filza (needs AltList):
             - normal Dopamine (rootless): the file ending in _rootless_iphoneos-arm64.deb
             - Dopamine RootHide: the file ending in _roothide_iphoneos-arm64e.deb

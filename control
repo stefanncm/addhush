@@ -6,5 +6,5 @@ Description: Keeps Apple Music, YouTube, Spotify and other players going when ap
 Maintainer: AdHush
 Author: AdHush
 Section: Tweaks
-Icon: https://stefanncm.github.io/addhush/icon.png
+Icon: https://stefanncm.github.io/adhush/icon.png
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, com.opa334.altlist, firmware (>= 15.0)
