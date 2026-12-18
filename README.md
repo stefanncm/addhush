@@ -1,8 +1,21 @@
 # AdHush
 
-A tweak for **Dopamine (rootless)** and **Dopamine roothide** on iOS 15.0 – 16.6.1.
+A tweak for **Dopamine 2 / Dopamine 3** (rootless) and **Dopamine roothide** (2 and 3).
 It keeps your music playing while apps and games show ads. That works for Apple Music,
 YouTube (background play), Spotify, YouTube Music and any other player.
+
+## Supported iOS versions
+
+AdHush runs everywhere Dopamine runs, as listed in Dopamine 3's README:
+
+| Devices | iOS |
+|---|---|
+| A12 – A16, M1, M2 (arm64e) | 15.0 – 17.3.1 |
+| A12, A13 (iPhone XS/XR, 11, SE 2) | 15.0 – 18.7.1 and 26.0 – 26.0.1 |
+| A8 – A11 (arm64) | 15.0 – 18.7.1 (as far as the device can update) |
+
+Dopamine 2 users (up to iOS 16.5.1 on arm64e, 16.6.1 on arm64) are covered too. Same package,
+nothing to change.
 
 ## What it does
 
@@ -37,8 +50,11 @@ Requires: `ElleKit` (comes with Dopamine), `PreferenceLoader`, `AltList` (all on
 
 | Jailbreak | Package |
 |---|---|
-| Dopamine (rootless) | `prebuilt/com.adhush.tweak_1.0.0_iphoneos-arm64.deb` |
-| Dopamine roothide   | `prebuilt/com.adhush.tweak_1.0.0_iphoneos-arm64e.deb` |
+| Dopamine (rootless) | `prebuilt/com.adhush.tweak_1.1.0_iphoneos-arm64.deb` |
+| Dopamine roothide   | `prebuilt/com.adhush.tweak_1.1.0_iphoneos-arm64e.deb` |
+
+The packages in `prebuilt/` were built on Linux. For the Settings page on A12+ devices,
+use the packages from the latest **Actions → Build** run instead (built on macOS).
 
 Open the .deb in Sileo/Zebra, then respring. Kill and reopen any app that was already running.
 
@@ -50,7 +66,7 @@ make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide   # roothide/theos
 ```
 
 Build on **macOS with Xcode**, or use the included GitHub Actions workflow. Linux
-toolchains can only make the *old* arm64e ABI, which iOS 15/16 does not load in arm64e
+toolchains can only make the *old* arm64e ABI, which iOS 15 and later do not load in arm64e
 processes like the Settings app on A12+ devices. The tweak itself is arm64-only on
 purpose: App Store apps always run as arm64, even on A12+, so it is not affected.
 

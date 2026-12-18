@@ -17,6 +17,8 @@
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #import <notify.h>
+#import <dlfcn.h>
+#import <substrate.h>
 
 #define kPrefsDomain   @"com.adhush.prefs"
 #define kPrefsChanged  "com.adhush.prefs/changed"
@@ -222,30 +224,45 @@ static void AdjustCategory(NSString **category, AVAudioSessionCategoryOptions *o
 
 %end
 
-// Old C API, still used by some game engines and older ad SDKs.
-%hookf(OSStatus, AudioSessionSetProperty, AudioSessionPropertyID inID, UInt32 inDataSize, const void *inData) {
-    if (!gActive || !gForceMix || !inData) return %orig;
+%end // group Main
+
+// Old C API, still used by some game engines and older ad SDKs. It has been
+// deprecated since iOS 7, so it is looked up at runtime instead of linked:
+// if a future iOS drops it, AdHush still loads and simply skips this hook.
+typedef OSStatus (*ASSetPropFn)(AudioSessionPropertyID, UInt32, const void *);
+static ASSetPropFn orig_AudioSessionSetProperty;
+
+static OSStatus hook_AudioSessionSetProperty(AudioSessionPropertyID inID, UInt32 inDataSize, const void *inData) {
+    ASSetPropFn orig = orig_AudioSessionSetProperty;
+    if (!gActive || !gForceMix || !inData) return orig(inID, inDataSize, inData);
 
     if (inID == kAudioSessionProperty_AudioCategory && inDataSize == sizeof(UInt32)) {
         UInt32 cat = *(const UInt32 *)inData;
         if (cat == kAudioSessionCategory_SoloAmbientSound) cat = kAudioSessionCategory_AmbientSound;
-        OSStatus r = %orig(inID, sizeof(cat), &cat);
+        OSStatus r = orig(inID, sizeof(cat), &cat);
         if (cat == kAudioSessionCategory_MediaPlayback || cat == kAudioSessionCategory_PlayAndRecord) {
             UInt32 yes = 1;
-            %orig(kAudioSessionProperty_OverrideCategoryMixWithOthers, sizeof(yes), &yes);
+            orig(kAudioSessionProperty_OverrideCategoryMixWithOthers, sizeof(yes), &yes);
         }
         return r;
     }
-    if ((inID == kAudioSessionProperty_OverrideCategoryMixWithOthers) && inDataSize == sizeof(UInt32)) {
+    if (inID == kAudioSessionProperty_OverrideCategoryMixWithOthers && inDataSize == sizeof(UInt32)) {
         UInt32 yes = 1;
-        return %orig(inID, sizeof(yes), &yes);
+        return orig(inID, sizeof(yes), &yes);
     }
-    if ((inID == kAudioSessionProperty_OtherMixableAudioShouldDuck) && inDataSize == sizeof(UInt32)) {
+    if (inID == kAudioSessionProperty_OtherMixableAudioShouldDuck && inDataSize == sizeof(UInt32)) {
         UInt32 no = 0;
-        return %orig(inID, sizeof(no), &no);
+        return orig(inID, sizeof(no), &no);
     }
-    return %orig;
+    return orig(inID, inDataSize, inData);
 }
+
+static void HookLegacyAudioSession(void) {
+    void *sym = dlsym(RTLD_DEFAULT, "AudioSessionSetProperty");
+    if (sym) MSHookFunction(sym, (void *)hook_AudioSessionSetProperty, (void **)&orig_AudioSessionSetProperty);
+}
+
+%group Media
 
 // -------------------------------------------------------------- AVPlayer ---
 
@@ -345,7 +362,7 @@ static NSString *const kWebScript = @"(function(){"
 
 %end
 
-%end // group Main
+%end // group Media
 
 // ------------------------------------------------------------------ setup ---
 
@@ -364,6 +381,8 @@ static NSString *const kWebScript = @"(function(){"
         });
 
         %init(Main);
+        %init(Media);
+        HookLegacyAudioSession();
 
         // An app that never sets a category gets SoloAmbient, which stops other
         // audio as soon as it plays a sound. Switch it to a mixing category.
