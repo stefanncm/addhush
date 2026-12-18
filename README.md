@@ -1,21 +1,19 @@
 # AdHush
 
-A tweak for **Dopamine 2 / Dopamine 3** (rootless) and **Dopamine roothide** (2 and 3).
+A tweak for **Dopamine** (rootless) and **Dopamine roothide**, iOS 15.0 – 17.3.1.
 It keeps your music playing while apps and games show ads. That works for Apple Music,
 YouTube (background play), Spotify, YouTube Music and any other player.
 
 ## Supported iOS versions
 
-AdHush runs everywhere Dopamine runs, as listed in Dopamine 3's README:
+**iOS 15.0 – 17.3.1**, on Dopamine (rootless) and Dopamine roothide.
 
-| Devices | iOS |
-|---|---|
-| A12 – A16, M1, M2 (arm64e) | 15.0 – 17.3.1 |
-| A12, A13 (iPhone XS/XR, 11, SE 2) | 15.0 – 18.7.1 and 26.0 – 26.0.1 |
-| A8 – A11 (arm64) | 15.0 – 18.7.1 (as far as the device can update) |
+Tested on iOS **15.6, 16.2, 16.5.1 and 17.3.1**.
 
-Dopamine 2 users (up to iOS 16.5.1 on arm64e, 16.6.1 on arm64) are covered too. Same package,
-nothing to change.
+Dopamine 3 also runs on newer iOS on some devices (up to 18.7.1, and 26.0 – 26.0.1 on
+A12/A13). AdHush has **not been tested** there, so those versions are not supported for now.
+It may work, but you install it at your own risk. Reports are welcome in the
+[issues](https://github.com/stefanncm/addhush/issues).
 
 ## What it does
 
