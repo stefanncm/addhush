@@ -1,0 +1,37 @@
+# Builds AdHush on macOS (Xcode = new arm64e ABI) for Dopamine rootless and roothide.
+# Run it from the Actions tab ("Run workflow") and download the .deb files from the run.
+name: Build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    strategy:
+      matrix:
+        scheme: [rootless, roothide]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: brew install make ldid xz dpkg
+
+      - name: Get Theos
+        run: |
+          if [ "${{ matrix.scheme }}" = roothide ]; then REPO=roothide/theos; else REPO=theos/theos; fi
+          git clone --depth 1 --recursive https://github.com/$REPO.git "$RUNNER_TEMP/theos"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+          git -C "$RUNNER_TEMP/sdks" sparse-checkout set iPhoneOS16.5.sdk
+          cp -R "$RUNNER_TEMP/sdks/iPhoneOS16.5.sdk" "$RUNNER_TEMP/theos/sdks/"
+
+      - name: Build
+        run: |
+          export THEOS="$RUNNER_TEMP/theos"
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AdHush-${{ matrix.scheme }}
+          path: packages/*.deb

@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>AdHush keeps Apple Music, YouTube, Spotify and other players going while App Store apps and games play ads. Changes apply right away; reopen an app if something does not update.</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>label</key>
+			<string>Enabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Apps can no longer stop or lower other audio: their sound plays on top of your music instead.</string>
+			<key>label</key>
+			<string>Don’t stop my music</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>forceMix</string>
+			<key>label</key>
+			<string>Never interrupt other audio</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Ad screens are recognised from the major ad networks (AdMob, Unity, AppLovin, ironSource, Meta, Vungle, Mintegral, Pangle and others).</string>
+			<key>label</key>
+			<string>Mute ads</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>muteAdScreens</string>
+			<key>label</key>
+			<string>Mute ad screens</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>muteAdsAlways</string>
+			<key>label</key>
+			<string>Mute ads even with no music playing</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>muteVideoWithMusic</string>
+			<key>label</key>
+			<string>Mute all app video while music plays</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>muteWeb</string>
+			<key>label</key>
+			<string>Also mute web ads (WebKit)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Music and video apps such as YouTube, Spotify and Netflix are left alone so they still play normally. System apps are never touched.</string>
+			<key>label</key>
+			<string>Apps</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>key</key>
+			<string>skipKnownMediaApps</string>
+			<key>label</key>
+			<string>Skip known music &amp; video apps</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>alphabeticIndexingEnabled</key>
+			<true/>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>detail</key>
+			<string>ATLApplicationListMultiSelectionController</string>
+			<key>hideSearchBarWhileScrolling</key>
+			<true/>
+			<key>key</key>
+			<string>excludedApps</string>
+			<key>label</key>
+			<string>Excluded Apps</string>
+			<key>sections</key>
+			<array>
+				<dict>
+					<key>sectionType</key>
+					<string>User</string>
+				</dict>
+			</array>
+			<key>showIdentifiersAsSubtitle</key>
+			<true/>
+			<key>useSearchBar</key>
+			<true/>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>AdHush</string>
+</dict>
+</plist>

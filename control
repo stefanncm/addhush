@@ -1,0 +1,9 @@
+Package: com.adhush.tweak
+Name: AdHush
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Keeps Apple Music, YouTube, Spotify and other players going when apps and games show ads. Ad audio is muted, and apps can no longer stop your music.
+Maintainer: AdHush
+Author: AdHush
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, com.opa334.altlist, firmware (>= 15.0)
