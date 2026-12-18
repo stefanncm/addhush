@@ -1,9 +1,18 @@
-# Builds AdHush on macOS (Xcode = new arm64e ABI) for Dopamine rootless and roothide.
-# Run it from the Actions tab ("Run workflow") and download the .deb files from the run.
+# Builds AdHush on macOS (Xcode = new arm64e ABI) for Dopamine rootless and roothide,
+# then publishes both debs as the "latest" release and as a Sileo source on the gh-pages branch:
+# https://stefanncm.github.io/addhush/  (GitHub Pages must serve the gh-pages branch)
 name: Build
+
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -30,8 +39,85 @@ jobs:
           export THEOS="$RUNNER_TEMP/theos"
           export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
+          DEB=$(ls packages/*.deb | head -1)
+          ARCH=$(dpkg-deb -f "$DEB" Architecture)
+          if [ "${{ matrix.scheme }}" = rootless ]; then WANT=iphoneos-arm64; else WANT=iphoneos-arm64e; fi
+          if [ "$ARCH" != "$WANT" ]; then echo "::error::${{ matrix.scheme }} deb has Architecture $ARCH, expected $WANT"; exit 1; fi
+          VER=$(dpkg-deb -f "$DEB" Version)
+          mkdir -p out && cp "$DEB" "out/AdHush_${VER}_${{ matrix.scheme }}_${ARCH}.deb"
+          ls -l out
 
       - uses: actions/upload-artifact@v4
         with:
           name: AdHush-${{ matrix.scheme }}
-          path: packages/*.deb
+          path: out/*.deb
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: AdHush-*
+          merge-multiple: true
+          path: out
+
+      - name: Remove previous release (keep only the newest build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete latest --cleanup-tag -y --repo "${{ github.repository }}" || true
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: AdHush (latest build)
+          body: |
+            Easiest: add the Sileo source https://stefanncm.github.io/addhush/ - Sileo picks the right build.
+            Or install the deb by hand with Sileo or Filza (needs AltList):
+            - normal Dopamine (rootless): the file ending in _rootless_iphoneos-arm64.deb
+            - Dopamine RootHide: the file ending in _roothide_iphoneos-arm64e.deb
+          files: out/*.deb
+          make_latest: true
+
+  repo:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: AdHush-*
+          merge-multiple: true
+          path: newdeb
+
+      - name: Get the current Sileo source (gh-pages branch)
+        run: |
+          git fetch origin gh-pages --depth 1 && git worktree add site origin/gh-pages || { git worktree add --detach site && cd site && git checkout --orphan gh-pages && git rm -rf . -q || true; }
+
+      - name: Build the Sileo source
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev apt-utils xz-utils bzip2 zstd >/dev/null
+          mkdir -p site/debs
+          cp newdeb/*.deb site/debs/
+          # keep the 5 newest versions of each build (rootless and roothide)
+          for kind in rootless roothide; do
+            ls -1t site/debs/*_${kind}_*.deb 2>/dev/null | tail -n +6 | xargs -r rm -f
+          done
+          cp repo/CydiaIcon.png repo/icon.png repo/index.html site/
+          touch site/.nojekyll
+          cd site
+          dpkg-scanpackages -m debs /dev/null > Packages
+          gzip -9kf Packages; bzip2 -9kf Packages; xz -9kf Packages; zstd -19 -qf Packages -o Packages.zst
+          rm -f Release && apt-ftparchive -c ../repo/repo.conf release . > ../Release.tmp && mv ../Release.tmp Release
+          grep -E '^(Package|Version|Architecture):' Packages
+
+      - name: Publish
+        run: |
+          cd site
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Source: AdHush $(grep '^Version:' ../control | awk '{print $2}')" || exit 0
+          git push -q origin HEAD:gh-pages
