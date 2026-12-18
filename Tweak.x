@@ -19,6 +19,7 @@
 #import <notify.h>
 #import <dlfcn.h>
 #import <substrate.h>
+#import <stdatomic.h>
 
 #define kPrefsDomain   @"com.adhush.prefs"
 #define kPrefsChanged  "com.adhush.prefs/changed"
@@ -31,11 +32,17 @@ static BOOL gMuteAdScreens = YES;      // mute media while an ad screen is visib
 static BOOL gMuteAdsAlways = NO;       // ...even when no music is playing
 static BOOL gMuteVideoWithMusic = YES; // mute all app video while music plays
 static BOOL gMuteWeb = YES;            // also mute media in web views
+static float gAdVolume = 0;            // how loud ads play (0 = muted, 1 = untouched)
+static float gAppVolume = 1;           // app/game sounds while music plays
 
 static NSInteger gAdScreens = 0;       // ad view controllers on screen now
 static NSHashTable *gPlayers;          // weak AVPlayers seen in this process
 static NSHashTable *gWebViews;         // weak WKWebViews seen in this process
-static BOOL gApplying = NO;            // set while AdHush itself changes mute
+static NSHashTable *gAudioPlayers;     // weak AVAudioPlayers
+static NSHashTable *gEngines;          // weak AVAudioEngines
+static BOOL gApplying = NO;            // set while AdHush itself changes volume
+static BOOL gOtherAudio = NO;          // last known: is another app playing?
+static _Atomic float gSoundGain = 1;   // gain for low-level game audio (render thread)
 
 // Apps that are themselves music or video players. AdHush never touches them.
 static NSArray<NSString *> *KnownMediaApps(void) {
@@ -60,6 +67,12 @@ static BOOL PrefBool(NSDictionary *p, NSString *key, BOOL def) {
     return [v respondsToSelector:@selector(boolValue)] ? [v boolValue] : def;
 }
 
+static float PrefPercent(NSDictionary *p, NSString *key, float def) {
+    id v = p[key];
+    float f = [v respondsToSelector:@selector(floatValue)] ? [v floatValue] / 100.f : def;
+    return f < 0 ? 0 : f > 1 ? 1 : f;
+}
+
 static void LoadPrefs(void) {
     NSDictionary *p = [[[NSUserDefaults alloc] initWithSuiteName:kPrefsDomain] dictionaryRepresentation] ?: @{};
     NSString *bid = NSBundle.mainBundle.bundleIdentifier ?: @"";
@@ -73,6 +86,8 @@ static void LoadPrefs(void) {
     gMuteAdsAlways      = PrefBool(p, @"muteAdsAlways", NO);
     gMuteVideoWithMusic = PrefBool(p, @"muteVideoWithMusic", YES);
     gMuteWeb            = PrefBool(p, @"muteWeb", YES);
+    gAdVolume           = PrefPercent(p, @"adVolume", 0);
+    gAppVolume          = PrefPercent(p, @"appVolume", 1);
 
     gActive = enabled
         && ![excluded containsObject:bid]
@@ -93,43 +108,76 @@ static BOOL OtherAudioPlaying(void) {
     return AVAudioSession.sharedInstance.isOtherAudioPlaying;
 }
 
-static BOOL ShouldMuteMedia(void) {
-    if (!gActive) return NO;
+// Volume factor for video (AVPlayer) and web media: 1 = leave alone.
+static float MediaScale(BOOL other) {
+    if (!gActive) return 1;
     BOOL adVisible = gMuteAdScreens && gAdScreens > 0;
-    if (adVisible && gMuteAdsAlways) return YES;
-    if (!adVisible && !gMuteVideoWithMusic) return NO;
-    return OtherAudioPlaying();   // IPC call, so only made when it matters
+    if (adVisible && (gMuteAdsAlways || other)) return gAdVolume;   // an ad is showing
+    if (!other) return 1;
+    return gMuteVideoWithMusic ? gAdVolume : gAppVolume;           // video while music plays
 }
 
-static char kWantedMutedKey;   // what the app itself asked for
-
-static void ApplyToPlayer(AVPlayer *player, BOOL mute) {
-    NSNumber *wanted = objc_getAssociatedObject(player, &kWantedMutedKey);
-    BOOL target = mute || wanted.boolValue;
-    if (player.isMuted != target) {
-        gApplying = YES;
-        player.muted = target;
-        gApplying = NO;
-    }
+// Volume factor for the app's other sounds (game audio, sound effects).
+static float SoundScale(BOOL other) {
+    return (gActive && other) ? gAppVolume : 1;
 }
 
+static char kWantedMutedKey;    // what the app itself asked for
+static char kWantedVolumeKey;
+
+static float Wanted(id obj, const void *key, float def) {
+    NSNumber *n = objc_getAssociatedObject(obj, key);
+    return n ? n.floatValue : def;
+}
+
+static void ApplyToPlayer(AVPlayer *player, float scale) {
+    BOOL muted = Wanted(player, &kWantedMutedKey, 0) != 0 || scale <= 0.001f;
+    float volume = Wanted(player, &kWantedVolumeKey, 1) * scale;
+    gApplying = YES;
+    if (player.isMuted != muted) player.muted = muted;
+    if (fabsf(player.volume - volume) > 0.001f) player.volume = volume;
+    gApplying = NO;
+}
+
+static void ApplyToAudioPlayer(AVAudioPlayer *player, float scale) {
+    float volume = Wanted(player, &kWantedVolumeKey, 1) * scale;
+    gApplying = YES;
+    if (fabsf(player.volume - volume) > 0.001f) player.volume = volume;
+    gApplying = NO;
+}
+
+static void ApplyToEngine(AVAudioEngine *engine, float scale) {
+    AVAudioMixerNode *mixer = engine.mainMixerNode;
+    float volume = Wanted(engine, &kWantedVolumeKey, 1) * scale;
+    if (fabsf(mixer.outputVolume - volume) > 0.001f) mixer.outputVolume = volume;
+}
+
+// Web pages on iOS cannot set a video's volume, so web media is either on or muted.
 static void ApplyToWebView(WKWebView *webView, BOOL mute) {
     NSString *js = [NSString stringWithFormat:@"window.__adhush&&window.__adhush.set(%@)", mute ? @"true" : @"false"];
     [webView evaluateJavaScript:js completionHandler:nil];
 }
 
+static NSArray *Snapshot(NSHashTable *table) {
+    @synchronized (table) { return table.allObjects; }
+}
+
 static void ApplyAll(void) {
-    if (!gActive) return;
-    BOOL mute = ShouldMuteMedia();
-    NSArray *players, *webViews;
-    @synchronized (gPlayers)  { players  = gPlayers.allObjects; }
-    @synchronized (gWebViews) { webViews = gWebViews.allObjects; }
-    for (AVPlayer *p in players) ApplyToPlayer(p, mute);
+    // When AdHush is off for this app every scale is 1, which also undoes
+    // anything it turned down earlier.
+    gOtherAudio = gActive && OtherAudioPlaying();
+    float media = MediaScale(gOtherAudio), sound = SoundScale(gOtherAudio);
+    atomic_store(&gSoundGain, sound);
+
+    for (AVPlayer *p in Snapshot(gPlayers)) ApplyToPlayer(p, media);
+    for (AVAudioPlayer *p in Snapshot(gAudioPlayers)) ApplyToAudioPlayer(p, sound);
+    for (AVAudioEngine *e in Snapshot(gEngines)) ApplyToEngine(e, sound);
     if (gMuteWeb) {
         static BOOL lastWebMute = NO;
+        BOOL mute = media < 0.5f;
         // Re-send every tick while muted, so newly loaded pages pick it up.
         if (mute || lastWebMute != mute)
-            for (WKWebView *w in webViews) ApplyToWebView(w, mute);
+            for (WKWebView *w in Snapshot(gWebViews)) ApplyToWebView(w, mute);
         lastWebMute = mute;
     }
 }
@@ -257,9 +305,77 @@ static OSStatus hook_AudioSessionSetProperty(AudioSessionPropertyID inID, UInt32
     return orig(inID, inDataSize, inData);
 }
 
+// Game engines (Unity, FMOD, OpenAL, ...) feed sound straight into the RemoteIO
+// output unit through a render callback. Wrap that callback and scale the
+// samples it produces by gSoundGain. Runs on the real-time audio thread: no
+// locks, no Objective-C, no allocation.
+typedef struct {
+    AURenderCallback proc;
+    void *refCon;
+    AudioUnit unit;
+    _Atomic int kind;   // 0 = unknown yet, 1 = float32, 2 = int16, 3 = int32, -1 = leave alone
+} AHRender;
+
+static int SampleKind(AudioUnit unit) {
+    AudioStreamBasicDescription f = {0};
+    UInt32 size = sizeof(f);
+    if (AudioUnitGetProperty(unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &f, &size) != noErr) return -1;
+    if (f.mFormatID != kAudioFormatLinearPCM) return -1;
+    if ((f.mFormatFlags & kAudioFormatFlagIsFloat) && f.mBitsPerChannel == 32) return 1;
+    if (f.mFormatFlags & kAudioFormatFlagIsFloat) return -1;
+    if ((f.mFormatFlags & kAudioFormatFlagIsSignedInteger) && f.mBitsPerChannel == 16) return 2;
+    if ((f.mFormatFlags & kAudioFormatFlagIsSignedInteger) && f.mBitsPerChannel == 32) return 3;
+    return -1;
+}
+
+static OSStatus AHRenderCallback(void *refCon, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts,
+                                 UInt32 bus, UInt32 frames, AudioBufferList *io) {
+    AHRender *r = refCon;
+    OSStatus st = r->proc(r->refCon, flags, ts, bus, frames, io);
+    float g = atomic_load(&gSoundGain);
+    if (st != noErr || !io || g > 0.999f) return st;
+
+    int kind = atomic_load(&r->kind);
+    if (kind == 0) { kind = SampleKind(r->unit); atomic_store(&r->kind, kind); }
+    for (UInt32 b = 0; b < io->mNumberBuffers; b++) {
+        void *d = io->mBuffers[b].mData;
+        UInt32 n = io->mBuffers[b].mDataByteSize;
+        if (!d) continue;
+        if (kind == 1)      { float *s = d;   for (UInt32 i = 0; i < n / 4; i++) s[i] *= g; }
+        else if (kind == 2) { SInt16 *s = d;  for (UInt32 i = 0; i < n / 2; i++) s[i] = (SInt16)(s[i] * g); }
+        else if (kind == 3) { SInt32 *s = d;  for (UInt32 i = 0; i < n / 4; i++) s[i] = (SInt32)(s[i] * g); }
+    }
+    return st;
+}
+
+typedef OSStatus (*AUSetPropFn)(AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement, const void *, UInt32);
+static AUSetPropFn orig_AudioUnitSetProperty;
+
+static BOOL IsOutputUnit(AudioUnit unit) {
+    AudioComponentDescription d = {0};
+    if (AudioComponentGetDescription(AudioComponentInstanceGetComponent(unit), &d) != noErr) return NO;
+    return d.componentType == kAudioUnitType_Output &&
+           (d.componentSubType == kAudioUnitSubType_RemoteIO || d.componentSubType == kAudioUnitSubType_VoiceProcessingIO);
+}
+
+static OSStatus hook_AudioUnitSetProperty(AudioUnit unit, AudioUnitPropertyID prop, AudioUnitScope scope,
+                                          AudioUnitElement elem, const void *data, UInt32 size) {
+    if (gActive && prop == kAudioUnitProperty_SetRenderCallback && scope == kAudioUnitScope_Input && elem == 0 &&
+        data && size == sizeof(AURenderCallbackStruct) && ((const AURenderCallbackStruct *)data)->inputProc &&
+        ((const AURenderCallbackStruct *)data)->inputProc != AHRenderCallback && IsOutputUnit(unit)) {
+        const AURenderCallbackStruct *cb = data;
+        AHRender *r = calloc(1, sizeof(AHRender));   // lives as long as the unit; tiny and rare
+        r->proc = cb->inputProc; r->refCon = cb->inputProcRefCon; r->unit = unit;
+        AURenderCallbackStruct wrapped = { AHRenderCallback, r };
+        return orig_AudioUnitSetProperty(unit, prop, scope, elem, &wrapped, sizeof(wrapped));
+    }
+    return orig_AudioUnitSetProperty(unit, prop, scope, elem, data, size);
+}
+
 static void HookLegacyAudioSession(void) {
     void *sym = dlsym(RTLD_DEFAULT, "AudioSessionSetProperty");
     if (sym) MSHookFunction(sym, (void *)hook_AudioSessionSetProperty, (void **)&orig_AudioSessionSetProperty);
+    MSHookFunction((void *)AudioUnitSetProperty, (void *)hook_AudioUnitSetProperty, (void **)&orig_AudioUnitSetProperty);
 }
 
 %group Media
@@ -271,27 +387,79 @@ static void HookLegacyAudioSession(void) {
 - (void)setMuted:(BOOL)muted {
     if (!gApplying) {
         objc_setAssociatedObject(self, &kWantedMutedKey, @(muted), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if (!muted && ShouldMuteMedia()) muted = YES;
+        if (gActive) { %orig(muted || MediaScale(gOtherAudio) <= 0.001f); return; }
     }
     %orig(muted);
 }
 
+- (void)setVolume:(float)volume {
+    if (!gApplying) {
+        objc_setAssociatedObject(self, &kWantedVolumeKey, @(volume), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (gActive) { %orig(volume * MediaScale(gOtherAudio)); return; }
+    }
+    %orig(volume);
+}
+
 - (void)play {
-    if (gActive) { Track(gPlayers, self); ApplyToPlayer(self, ShouldMuteMedia()); }
+    if (gActive) { Track(gPlayers, self); gOtherAudio = OtherAudioPlaying(); ApplyToPlayer(self, MediaScale(gOtherAudio)); }
     %orig;
 }
 
 - (void)setRate:(float)rate {
-    if (gActive && rate != 0) { Track(gPlayers, self); ApplyToPlayer(self, ShouldMuteMedia()); }
+    if (gActive && rate != 0) { Track(gPlayers, self); ApplyToPlayer(self, MediaScale(gOtherAudio)); }
     %orig;
 }
 
 - (void)playImmediatelyAtRate:(float)rate {
-    if (gActive) { Track(gPlayers, self); ApplyToPlayer(self, ShouldMuteMedia()); }
+    if (gActive) { Track(gPlayers, self); ApplyToPlayer(self, MediaScale(gOtherAudio)); }
     %orig;
 }
 
 %end
+
+// ---------------------------------------------- game and app sound effects ---
+
+%hook AVAudioPlayer
+
+- (void)setVolume:(float)volume {
+    if (!gApplying) {
+        objc_setAssociatedObject(self, &kWantedVolumeKey, @(volume), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (gActive) { %orig(volume * SoundScale(gOtherAudio)); return; }
+    }
+    %orig(volume);
+}
+
+- (void)setVolume:(float)volume fadeDuration:(NSTimeInterval)duration {
+    objc_setAssociatedObject(self, &kWantedVolumeKey, @(volume), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    %orig(gActive ? volume * SoundScale(gOtherAudio) : volume, duration);
+}
+
+- (BOOL)play {
+    if (gActive) { Track(gAudioPlayers, self); ApplyToAudioPlayer(self, SoundScale(gOtherAudio)); }
+    return %orig;
+}
+
+- (BOOL)playAtTime:(NSTimeInterval)time {
+    if (gActive) { Track(gAudioPlayers, self); ApplyToAudioPlayer(self, SoundScale(gOtherAudio)); }
+    return %orig;
+}
+
+%end
+
+%hook AVAudioEngine
+
+- (BOOL)startAndReturnError:(NSError **)error {
+    if (gActive) {
+        if (!objc_getAssociatedObject(self, &kWantedVolumeKey))
+            objc_setAssociatedObject(self, &kWantedVolumeKey, @(self.mainMixerNode.outputVolume), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        Track(gEngines, self);
+        ApplyToEngine(self, SoundScale(gOtherAudio));
+    }
+    return %orig;
+}
+
+%end
+
 
 // ------------------------------------------------------------- WKWebView ---
 
@@ -372,6 +540,8 @@ static NSString *const kWebScript = @"(function(){"
 
         gPlayers  = [NSHashTable weakObjectsHashTable];
         gWebViews = [NSHashTable weakObjectsHashTable];
+        gAudioPlayers = [NSHashTable weakObjectsHashTable];
+        gEngines  = [NSHashTable weakObjectsHashTable];
         LoadPrefs();
 
         int token;
@@ -396,7 +566,7 @@ static NSString *const kWebScript = @"(function(){"
             // Music can start or stop at any time: check about once a second
             // whether the mute state of players and web views should change.
             [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
-                if (gActive && (gPlayers.count || gWebViews.count)) ApplyAll();
+                ApplyAll();   // one quick check a second; also resets gain when disabled
             }];
         }];
     }

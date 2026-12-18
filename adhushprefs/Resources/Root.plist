@@ -50,9 +50,9 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Ad screens are recognised from the major ad networks (AdMob, Unity, AppLovin, ironSource, Meta, Vungle, Mintegral, Pangle and others).</string>
+			<string>Ad screens are recognised from the major ad networks (AdMob, Unity, AppLovin, ironSource, Meta, Vungle, Mintegral, Pangle and others). "Treat all app video as ads" also turns down any other video in the app while your music plays.</string>
 			<key>label</key>
-			<string>Mute ads</string>
+			<string>Ads</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
@@ -66,7 +66,7 @@
 			<key>key</key>
 			<string>muteAdScreens</string>
 			<key>label</key>
-			<string>Mute ad screens</string>
+			<string>Turn down ad screens</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
@@ -80,7 +80,7 @@
 			<key>key</key>
 			<string>muteAdsAlways</string>
 			<key>label</key>
-			<string>Mute ads even with no music playing</string>
+			<string>Even with no music playing</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
@@ -94,7 +94,7 @@
 			<key>key</key>
 			<string>muteVideoWithMusic</string>
 			<key>label</key>
-			<string>Mute all app video while music plays</string>
+			<string>Treat all app video as ads</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
@@ -108,7 +108,67 @@
 			<key>key</key>
 			<string>muteWeb</string>
 			<key>label</key>
-			<string>Also mute web ads (WebKit)</string>
+			<string>Include web ads (WebKit)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>How loud ads play, in %. 0 = silent. Web ads can only be on or off: they are muted below 50%.</string>
+			<key>label</key>
+			<string>Ad volume</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>isSegmented</key>
+			<true/>
+			<key>key</key>
+			<string>adVolume</string>
+			<key>max</key>
+			<integer>100</integer>
+			<key>min</key>
+			<integer>0</integer>
+			<key>segmentCount</key>
+			<integer>10</integer>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>How loud game and app sounds play, in %, while your music is playing. 100 = unchanged. Works for most game engines (Unity, FMOD, OpenAL and Apple’s audio players).</string>
+			<key>label</key>
+			<string>App sounds over music</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.adhush.prefs/changed</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>100</integer>
+			<key>defaults</key>
+			<string>com.adhush.prefs</string>
+			<key>isSegmented</key>
+			<true/>
+			<key>key</key>
+			<string>appVolume</string>
+			<key>max</key>
+			<integer>100</integer>
+			<key>min</key>
+			<integer>0</integer>
+			<key>segmentCount</key>
+			<integer>10</integer>
+			<key>showValue</key>
+			<true/>
 		</dict>
 		<dict>
 			<key>cell</key>

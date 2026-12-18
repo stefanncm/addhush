@@ -37,6 +37,13 @@ AdHush works only inside App Store apps and games. System apps and SpringBoard a
    - *Web ads:* HTML5 ads in `WKWebView` (including iframes) get `<video>`, `<audio>`
      and WebAudio muted the same way.
 
+3. **Volume control** (Settings → AdHush):
+   - *Ad volume:* how loud ads play, 0–100% (default 0 = silent). Web ads can only
+     be on or off, so they are muted below 50%.
+   - *App sounds over music:* how loud game and app sounds play while your music is on,
+     0–100% (default 100 = unchanged). Covers Unity, FMOD, OpenAL, `AVAudioPlayer` and
+     `AVAudioEngine`. Short system sounds (`AudioServicesPlaySystemSound`) can't be changed.
+
    Muting comes off automatically about a second after your music stops,
    and when the ad screen closes.
 
