@@ -66,3 +66,37 @@ Author: AdHush
 Icon: https://stefanncm.github.io/addhush/icon.png
 Name: AdHush
 
+Package: com.adhush.tweak
+Version: 1.1.2
+Architecture: iphoneos-arm64e
+Maintainer: AdHush
+Installed-Size: 268
+Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, com.opa334.altlist, firmware (>= 15.0)
+Filename: debs/AdHush_1.1.2_roothide_iphoneos-arm64e.deb
+Size: 14014
+MD5sum: 39e597db412ac7d62f0ec4eb85097fea
+SHA1: 9b938b96e40378977bfc1e630996aa853432816e
+SHA256: d9b06bd8f34484c2d5f0fa8e9744e0dea771d57fca02cd38d3bac53e7bf200e6
+Section: Tweaks
+Description: Keeps Apple Music, YouTube, Spotify and other players going when apps and games show ads. Ad audio is muted, and apps can no longer stop your music. For Dopamine 2 and 3 (rootless and roothide), iOS 15.0 - 18.7.1 and 26.0 - 26.0.1.
+Author: AdHush
+Icon: https://stefanncm.github.io/addhush/icon.png
+Name: AdHush
+
+Package: com.adhush.tweak
+Version: 1.1.2
+Architecture: iphoneos-arm64
+Maintainer: AdHush
+Installed-Size: 268
+Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, com.opa334.altlist, firmware (>= 15.0)
+Filename: debs/AdHush_1.1.2_rootless_iphoneos-arm64.deb
+Size: 14084
+MD5sum: f7319602fda7473f9d02139d25a866b3
+SHA1: 6c73e32a231a8647179fcd67fbc8c0b448c98bc4
+SHA256: 0223cca188b3ccf2f97776b1d1ba43fe0ad6112d969d821edb7e7fadb33c61c3
+Section: Tweaks
+Description: Keeps Apple Music, YouTube, Spotify and other players going when apps and games show ads. Ad audio is muted, and apps can no longer stop your music. For Dopamine 2 and 3 (rootless and roothide), iOS 15.0 - 18.7.1 and 26.0 - 26.0.1.
+Author: AdHush
+Icon: https://stefanncm.github.io/addhush/icon.png
+Name: AdHush
+
