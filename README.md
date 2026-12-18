@@ -48,15 +48,21 @@ are skipped by default so they still play normally.
 
 Requires: `ElleKit` (comes with Dopamine), `PreferenceLoader`, `AltList` (all on the default Dopamine repos).
 
-| Jailbreak | Package |
+**Easiest:** add the Sileo source `https://stefanncm.github.io/addhush/` and install AdHush from it.
+You get updates automatically.
+
+**By hand:** download from the [latest release](https://github.com/stefanncm/addhush/releases/tag/latest):
+
+| Jailbreak | File |
 |---|---|
-| Dopamine (rootless) | `prebuilt/com.adhush.tweak_1.1.0_iphoneos-arm64.deb` |
-| Dopamine roothide   | `prebuilt/com.adhush.tweak_1.1.0_iphoneos-arm64e.deb` |
+| Dopamine (rootless) | `AdHush_<version>_rootless_iphoneos-arm64.deb` |
+| Dopamine roothide   | `AdHush_<version>_roothide_iphoneos-arm64e.deb` |
 
-The packages in `prebuilt/` were built on Linux. For the Settings page on A12+ devices,
-use the packages from the latest **Actions → Build** run instead (built on macOS).
+Only use packages built on macOS (the release and the Sileo source are). A package
+built on Linux has an old-style arm64e slice. On A12+ devices the Settings page then fails
+with "The bundle AdHushPrefs.bundle couldn't be loaded … code signature invalid".
 
-Open the .deb in Sileo/Zebra, then respring. Kill and reopen any app that was already running.
+Then respring. Kill and reopen any app that was already running.
 
 ## Build
 
